@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Body Segmentation Studio</title>
+  <!-- SEO & Meta Tags -->
+  <meta name="description" content="State-of-the-art body segmentation in your browser. Blurs backgrounds, replaces backgrounds, creates cutouts, and applies custom effects client-side.">
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- CSS Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- TensorFlow.js and Body Segmentation CDNs -->
+  <!-- Load TensorFlow.js core and converter -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core@4.20.0/dist/tf-core.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter@4.20.0/dist/tf-converter.min.js"></script>
+  <!-- Load WebGL Backend -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl@4.20.0/dist/tf-backend-webgl.min.js"></script>
+  <!-- Load Body Segmentation API -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/body-segmentation@1.0.2/dist/body-segmentation.min.js"></script>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Sidebar Panel (Controls) -->
+    <aside class="control-panel">
+      <header class="app-header">
+        <div class="logo-area">
+          <div class="logo-icon">
+            <i data-lucide="scan-face"></i>
+          </div>
+          <div>
+            <h1>Segmentify</h1>
+            <p>Body Segmentation Studio</p>
+          </div>
+        </div>
+      </header>
+
+      <section class="control-group">
+        <h2><i data-lucide="layers"></i> Model Settings</h2>
+        
+        <div class="input-wrapper">
+          <label for="model-select">Select Model</label>
+          <select id="model-select">
+            <option value="SelfieSegmentation" selected>MediaPipe Selfie (Fast)</option>
+            <option value="BodyPix">BodyPix (Detailed)</option>
+          </select>
+          <small class="help-text">Selfie is optimized for video/portraits. BodyPix is best for multi-person and full-body.</small>
+        </div>
+      </section>
+
+      <section class="control-group">
+        <h2><i data-lucide="sparkles"></i> Effects</h2>
+        
+        <div class="effect-tabs">
+          <button class="effect-tab active" data-effect="blur" id="btn-effect-blur">
+            <i data-lucide="droplet"></i> Blur
+          </button>
+          <button class="effect-tab" data-effect="mask" id="btn-effect-mask">
+            <i data-lucide="palette"></i> Mask
+          </button>
+          <button class="effect-tab" data-effect="replace" id="btn-effect-replace">
+            <i data-lucide="image"></i> Background
+          </button>
+          <button class="effect-tab" data-effect="cutout" id="btn-effect-cutout">
+            <i data-lucide="scissors"></i> Cutout
+          </button>
+          <button class="effect-tab" data-effect="parts" id="btn-effect-parts">
+            <i data-lucide="accessibility"></i> Parts
+          </button>
+        </div>
+
+        <!-- Blur Effect Controls -->
+        <div class="effect-options active" id="controls-blur">
+          <div class="input-wrapper">
+            <div class="label-val-row">
+              <label for="blur-amount">Background Blur</label>
+              <span class="value-display" id="val-blur-amount">8px</span>
+            </div>
+            <input type="range" id="blur-amount" min="1" max="30" value="8">
+          </div>
+        </div>
+
+        <!-- Mask Effect Controls -->
+        <div class="effect-options" id="controls-mask">
+          <div class="input-wrapper">
+            <div class="label-val-row">
+              <label for="mask-color">Mask Color</label>
+              <input type="color" id="mask-color" value="#6366f1">
+            </div>
+          </div>
+          <div class="input-wrapper">
+            <div class="label-val-row">
+              <label for="mask-opacity">Mask Opacity</label>
+              <span class="value-display" id="val-mask-opacity">60%</span>
+            </div>
+            <input type="range" id="mask-opacity" min="10" max="100" value="60">
+          </div>
+          <div class="input-wrapper checkbox-wrapper">
+            <input type="checkbox" id="mask-pixelate">
+            <label for="mask-pixelate">Pixelate Mask (Artistic)</label>
+          </div>
+        </div>
+
+        <!-- Replace Background Controls -->
+        <div class="effect-options" id="controls-replace">
+          <div class="bg-gallery">
+            <div class="bg-option active" data-bg="gradient-purple" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);"></div>
+            <div class="bg-option" data-bg="gradient-sunset" style="background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);"></div>
+            <div class="bg-option" data-bg="gradient-cyber" style="background: linear-gradient(135deg, #00f2fe 0%, #4facfe 100%);"></div>
+            <div class="bg-option" data-bg="solid-black" style="background: #000000;"></div>
+            <label class="bg-option add-bg" id="btn-custom-bg">
+              <i data-lucide="plus"></i>
+              <input type="file" id="custom-bg-input" accept="image/*" style="display: none;">
+            </label>
+          </div>
+          <p class="help-text">Click a background above or upload your own custom image.</p>
+        </div>
+
+        <!-- Cutout Controls -->
+        <div class="effect-options" id="controls-cutout">
+          <p class="info-text"><i data-lucide="info"></i> Cutout mode makes the background transparent. Perfect for exporting png stickers!</p>
+        </div>
+
+        <!-- Body Parts Controls -->
+        <div class="effect-options" id="controls-parts">
+          <p class="info-text"><i data-lucide="info"></i> Body Parts mode colors 24 distinct parts of the body (torso, limbs, face). Automatically switches to the BodyPix model.</p>
+          <div class="input-wrapper">
+            <div class="label-val-row">
+              <label for="parts-opacity">Overlay Opacity</label>
+              <span class="value-display" id="val-parts-opacity">70%</span>
+            </div>
+            <input type="range" id="parts-opacity" min="10" max="100" value="70">
+          </div>
+        </div>
+      </section>
+
+      <section class="control-group">
+        <h2><i data-lucide="sliders"></i> Refinements</h2>
+
+        <div class="input-wrapper">
+          <div class="label-val-row">
+            <label for="threshold">Detection Threshold</label>
+            <span class="value-display" id="val-threshold">0.50</span>
+          </div>
+          <input type="range" id="threshold" min="0.1" max="0.9" step="0.05" value="0.5">
+          <small class="help-text">Higher values make detection stricter.</small>
+        </div>
+
+        <div class="input-wrapper">
+          <div class="label-val-row">
+            <label for="edge-blur">Edge Smoothing</label>
+            <span class="value-display" id="val-edge-blur">3px</span>
+          </div>
+          <input type="range" id="edge-blur" min="0" max="15" value="3">
+          <small class="help-text">Blurs the mask boundary to look more natural.</small>
+        </div>
+      </section>
+
+      <div class="panel-footer">
+        <button class="btn btn-primary btn-full" id="btn-download">
+          <i data-lucide="download"></i> Download Image
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <main class="workspace">
+      <!-- Top Action Bar -->
+      <div class="top-bar">
+        <div class="mode-selectors">
+          <button class="mode-tab active" id="mode-image">
+            <i data-lucide="image"></i> Image Mode
+          </button>
+          <button class="mode-tab" id="mode-camera">
+            <i data-lucide="video"></i> Camera Mode
+          </button>
+        </div>
+
+        <div class="status-indicator">
+          <span class="status-dot green"></span>
+          <span id="status-text">TensorFlow.js ready</span>
+        </div>
+      </div>
+
+      <!-- Preview Canvas & Container -->
+      <div class="preview-area">
+        <!-- Loader Overlay -->
+        <div class="loader-overlay" id="loader">
+          <div class="spinner"></div>
+          <p id="loader-message">Initializing model...</p>
+        </div>
+
+        <!-- Drop Zone for Image Upload -->
+        <div class="drop-zone" id="drop-zone">
+          <div class="drop-content">
+            <div class="upload-icon">
+              <i data-lucide="cloud-upload"></i>
+            </div>
+            <h3>Drag & Drop Image</h3>
+            <p>Supports PNG, JPG, JPEG, WebP</p>
+            <button class="btn btn-secondary">Browse Files</button>
+            <input type="file" id="file-input" accept="image/*" style="display: none;">
+          </div>
+        </div>
+
+        <!-- Interactive Canvas Wrapper -->
+        <div class="canvas-wrapper hidden" id="canvas-container">
+          <div class="canvas-controls">
+            <button class="canvas-btn" id="btn-toggle-compare" title="Toggle Split View">
+              <i data-lucide="split"></i>
+            </button>
+          </div>
+          <canvas id="output-canvas"></canvas>
+          <!-- hidden video element for camera mode -->
+          <video id="webcam-video" autoplay playsinline width="640" height="480" style="display:none;"></video>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
